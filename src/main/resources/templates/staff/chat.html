@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <title>Live Chat - AlbaNet Staff</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/staff-chat.css}">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar">
+        <div class="logo">
+            <i class="fas fa-broadcast-tower"></i>
+            AlbaNet Staff
+        </div>
+        <ul class="nav-links">
+            <li><a href="/staff/dashboard"><i class="fas fa-tachometer-alt"></i> Dashboard</a></li>
+            <li><a href="/staff/chat" class="active"><i class="fas fa-comments"></i> Live Chat</a></li>
+        </ul>
+        <a href="/staff/dashboard" class="back-btn">
+            <i class="fas fa-arrow-left"></i> Back to Dashboard
+        </a>
+    </nav>
+
+    <!-- Chat Container -->
+    <div class="chat-container">
+        <!-- Chat List Sidebar -->
+        <div class="chat-list">
+            <div class="chat-list-header">
+                <h3><i class="fas fa-comments"></i> Conversations</h3>
+                <span class="badge" id="totalCount">0</span>
+            </div>
+            <div class="chat-list-items" id="chatListItems">
+                <div class="no-chats">
+                    <i class="fas fa-inbox"></i>
+                    <p>No active chats</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chat Area -->
+        <div class="chat-area" id="chatArea">
+            <div class="chat-area-empty">
+                <i class="fas fa-comments"></i>
+                <p>Select a conversation to start chatting</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSessionId = null;
+        let pollInterval = null;
+        let lastMessageId = 0;
+
+        // Get CSRF token
+        function getCsrfToken() {
+            return document.querySelector('meta[name="_csrf"]').getAttribute('content');
+        }
+        function getCsrfHeader() {
+            return document.querySelector('meta[name="_csrf_header"]').getAttribute('content');
+        }
+
+        // Load chat sessions
+        async function loadSessions() {
+            try {
+                const response = await fetch('/staff/chat/sessions');
+                const sessions = await response.json();
+
+                const container = document.getElementById('chatListItems');
+
+                if (sessions.length === 0) {
+                    container.innerHTML = `
+                        <div class="no-chats">
+                            <i class="fas fa-inbox"></i>
+                            <p>No active chats</p>
+                        </div>
+                    `;
+                    document.getElementById('totalCount').textContent = '0';
+                    return;
+                }
+
+                document.getElementById('totalCount').textContent = sessions.length;
+
+                container.innerHTML = sessions.map(session => `
+                    <div class="chat-item ${session.status === 'WAITING' ? 'waiting' : ''} ${session.id === currentSessionId ? 'active' : ''}"
+                         onclick="selectChat(${session.id}, this)">
+                        <div class="chat-item-header">
+                            <span class="chat-item-name">
+                                ${session.customerName}
+                                <span class="chat-item-status status-${session.status.toLowerCase()}">${session.status}</span>
+                            </span>
+                            ${session.unreadCount > 0 ? `<span class="unread-badge">${session.unreadCount}</span>` : ''}
+                        </div>
+                        <div class="chat-item-preview">${session.lastMessage || 'No messages yet'}</div>
+                        <div class="chat-item-time">${session.lastMessageAt ? formatTime(session.lastMessageAt) : ''}</div>
+                    </div>
+                `).join('');
+            } catch (error) {
+                console.error('Error loading sessions:', error);
+            }
+        }
+
+        // Select a chat - automatically joins if WAITING
+        async function selectChat(sessionId, clickedElement) {
+            currentSessionId = sessionId;
+            lastMessageId = 0;
+
+            // Update active state in list
+            document.querySelectorAll('.chat-item').forEach(item => item.classList.remove('active'));
+            if (clickedElement) {
+                clickedElement.classList.add('active');
+            }
+
+            // Load chat details
+            try {
+                let sessionRes = await fetch(`/staff/chat/sessions`);
+                let sessions = await sessionRes.json();
+                let session = sessions.find(s => s.id === sessionId);
+
+                if (!session) {
+                    console.error('Session not found');
+                    return;
+                }
+
+                // Auto-join if WAITING
+                if (session.status === 'WAITING') {
+                    console.log('Auto-joining session:', sessionId);
+                    const joinResponse = await fetch(`/staff/chat/join/${sessionId}`, {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/x-www-form-urlencoded',
+                            [getCsrfHeader()]: getCsrfToken()
+                        }
+                    });
+                    if (joinResponse.ok) {
+                        console.log('Joined successfully');
+                        // Reload session data after joining
+                        sessionRes = await fetch(`/staff/chat/sessions`);
+                        sessions = await sessionRes.json();
+                        session = sessions.find(s => s.id === sessionId);
+                        loadSessions(); // Refresh the sidebar list
+                    } else {
+                        console.error('Failed to join chat:', await joinResponse.text());
+                        return; // Don't proceed if join failed
+                    }
+                }
+
+                // Load messages
+                const messagesRes = await fetch(`/staff/chat/messages/${sessionId}`);
+                const messages = await messagesRes.json();
+
+                // Mark as read
+                await fetch(`/staff/chat/read/${sessionId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        [getCsrfHeader()]: getCsrfToken()
+                    }
+                });
+
+                // Render chat area
+                const chatArea = document.getElementById('chatArea');
+                chatArea.innerHTML = `
+                    <div class="chat-header">
+                        <div class="chat-user-info">
+                            <h4>${session.customerName}</h4>
+                            <span>${session.customerEmail}</span>
+                        </div>
+                        <div class="chat-actions">
+                            <button class="chat-action-btn btn-close" onclick="closeChat(${sessionId})">
+                                <i class="fas fa-times"></i> Close Chat
+                            </button>
+                        </div>
+                    </div>
+                    <div class="chat-messages" id="chatMessages">
+                        ${messages.map(msg => {
+                            lastMessageId = Math.max(lastMessageId, msg.id);
+                            return `
+                                <div class="message ${msg.senderType.toLowerCase()}">
+                                    ${msg.content}
+                                    <div class="message-meta">${msg.senderName} • ${formatTime(msg.timestamp)}</div>
+                                </div>
+                            `;
+                        }).join('')}
+                    </div>
+                    <div class="chat-input-area">
+                        <input type="text" class="chat-input" id="messageInput" placeholder="Type your message..."
+                               onkeypress="if(event.key === 'Enter') sendMessage()">
+                        <button class="send-btn" onclick="sendMessage()">
+                            <i class="fas fa-paper-plane"></i> Send
+                        </button>
+                    </div>
+                `;
+
+                // Scroll to bottom
+                const messagesContainer = document.getElementById('chatMessages');
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+                // Start polling
+                startPolling();
+
+                // Reload sessions to update unread count
+                loadSessions();
+            } catch (error) {
+                console.error('Error loading chat:', error);
+            }
+        }
+
+        // Join a chat (kept for compatibility)
+        async function joinChat(sessionId) {
+            try {
+                const response = await fetch(`/staff/chat/join/${sessionId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        [getCsrfHeader()]: getCsrfToken()
+                    }
+                });
+
+                if (response.ok) {
+                    selectChat(sessionId, null);
+                    loadSessions();
+                }
+            } catch (error) {
+                console.error('Error joining chat:', error);
+            }
+        }
+
+        // Send message
+        async function sendMessage() {
+            const input = document.getElementById('messageInput');
+            const content = input.value.trim();
+
+            if (!content || !currentSessionId) return;
+
+            try {
+                const formData = new URLSearchParams();
+                formData.append('sessionId', currentSessionId);
+                formData.append('content', content);
+
+                const response = await fetch('/staff/chat/send', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        [getCsrfHeader()]: getCsrfToken()
+                    },
+                    body: formData
+                });
+
+                if (response.ok) {
+                    input.value = '';
+                    // Add message to UI immediately
+                    const messagesContainer = document.getElementById('chatMessages');
+                    messagesContainer.innerHTML += `
+                        <div class="message staff">
+                            ${content}
+                            <div class="message-meta">You • Just now</div>
+                        </div>
+                    `;
+                    messagesContainer.scrollTop = messagesContainer.scrollHeight;
+                    loadSessions();
+                }
+            } catch (error) {
+                console.error('Error sending message:', error);
+            }
+        }
+
+        // Close chat
+        async function closeChat(sessionId) {
+            if (!confirm('Are you sure you want to close this chat?')) return;
+
+            try {
+                await fetch(`/staff/chat/close/${sessionId}`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded',
+                        [getCsrfHeader()]: getCsrfToken()
+                    }
+                });
+
+                currentSessionId = null;
+                document.getElementById('chatArea').innerHTML = `
+                    <div class="chat-area-empty">
+                        <i class="fas fa-comments"></i>
+                        <p>Select a conversation to start chatting</p>
+                    </div>
+                `;
+                loadSessions();
+            } catch (error) {
+                console.error('Error closing chat:', error);
+            }
+        }
+
+        // Poll for new messages
+        function startPolling() {
+            if (pollInterval) clearInterval(pollInterval);
+
+            pollInterval = setInterval(async () => {
+                if (!currentSessionId) return;
+
+                try {
+                    const response = await fetch(`/staff/chat/messages/${currentSessionId}`);
+                    const messages = await response.json();
+
+                    // Find new messages
+                    const newMessages = messages.filter(msg => msg.id > lastMessageId);
+
+                    if (newMessages.length > 0) {
+                        const messagesContainer = document.getElementById('chatMessages');
+
+                        newMessages.forEach(msg => {
+                            // Only add customer messages (staff messages are added immediately)
+                            if (msg.senderType === 'CUSTOMER') {
+                                messagesContainer.innerHTML += `
+                                    <div class="message customer">
+                                        ${msg.content}
+                                        <div class="message-meta">${msg.senderName} • ${formatTime(msg.timestamp)}</div>
+                                    </div>
+                                `;
+                            }
+                            lastMessageId = Math.max(lastMessageId, msg.id);
+                        });
+
+                        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+
+                        // Mark as read
+                        await fetch(`/staff/chat/read/${currentSessionId}`, {
+                            method: 'POST',
+                            headers: { [getCsrfHeader()]: getCsrfToken() }
+                        });
+                    }
+                } catch (error) {
+                    console.error('Error polling messages:', error);
+                }
+            }, 2000);
+        }
+
+        // Format time
+        function formatTime(timestamp) {
+            const date = new Date(timestamp);
+            return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        }
+
+        // Initial load
+        loadSessions();
+
+        // Refresh sessions every 5 seconds
+        setInterval(loadSessions, 5000);
+    </script>
+</body>
+</html>

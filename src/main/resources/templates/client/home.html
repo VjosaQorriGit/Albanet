@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="_csrf" th:content="${_csrf.token}"/>
+    <meta name="_csrf_header" th:content="${_csrf.headerName}"/>
+    <title>AlbaNet - Home</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <link rel="stylesheet" th:href="@{/css/client-nav.css}">
+    <link rel="stylesheet" th:href="@{/css/client-common.css}">
+    <link rel="stylesheet" th:href="@{/css/chat-widget.css}">
+</head>
+<body>
+    <!-- Navigation Bar -->
+    <nav class="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <i class="fas fa-wifi"></i> AlbaNet
+            </div>
+            <ul class="nav-links">
+                <li><a href="/home" class="active">
+                    <i class="fas fa-home"></i> Home
+                </a></li>
+                <li><a href="/tv">
+                    <i class="fas fa-tv"></i> TV
+                </a></li>
+                <li><a href="/mobile">
+                    <i class="fas fa-mobile-alt"></i> Mobile
+                </a></li>
+                <li><a href="/internet">
+                    <i class="fas fa-wifi"></i> Internet
+                </a></li>
+                <li><a href="/help">
+                    <i class="fas fa-question-circle"></i> Help
+                </a></li>
+            </ul>
+            <div class="user-section">
+                <button class="user-button" onclick="toggleDropdown()">
+                    <i class="fas fa-user-circle"></i>
+                    <span th:text="${userName != null ? userName : 'User'}">User</span>
+                    <i class="fas fa-chevron-down"></i>
+                </button>
+                <div id="userDropdown" class="dropdown-content">
+                    <div class="dropdown-header">
+                        <span th:text="${userEmail != null ? userEmail : 'user@example.com'}">user@example.com</span>
+                    </div>
+                    <a href="/profile"><i class="fas fa-user"></i> Profile</a>
+                    <a href="/my-tickets"><i class="fas fa-ticket-alt"></i> My Tickets</a>
+                    <a href="/my-subscriptions"><i class="fas fa-list-alt"></i> My Subscriptions</a>
+                    <a href="#" onclick="event.preventDefault(); document.getElementById('logout-form').submit();" class="logout-link">
+                        <i class="fas fa-sign-out-alt"></i> Logout
+                    </a>
+                    <form id="logout-form" th:action="@{/logout}" method="post" style="display: none;"></form>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container">
+        <!-- Hero Section -->
+        <div class="hero">
+            <h1>Welcome to AlbaNet</h1>
+            <p>Your trusted provider for TV, Mobile, and Internet services. Experience the best connectivity solutions in Albania.</p>
+        </div>
+
+        <!-- Services Grid -->
+        <div class="services-grid">
+            <div class="service-card" onclick="window.location.href='/client/tv'">
+                <i class="fas fa-tv"></i>
+                <h3>TV Services</h3>
+                <p>Enjoy hundreds of channels in HD quality with our premium TV packages.</p>
+            </div>
+
+            <div class="service-card" onclick="window.location.href='/client/mobile'">
+                <i class="fas fa-mobile-alt"></i>
+                <h3>Mobile Plans</h3>
+                <p>Stay connected with our flexible mobile plans and unlimited data options.</p>
+            </div>
+
+            <div class="service-card" onclick="window.location.href='/internet'">
+                <i class="fas fa-wifi"></i>
+                <h3>Internet</h3>
+                <p>Ultra-fast fiber internet for seamless browsing, streaming, and gaming.</p>
+            </div>
+        </div>
+
+        <!-- Features Section -->
+        <div class="features">
+            <h2>Why Choose AlbaNet?</h2>
+            <div class="features-grid">
+                <div class="feature-item">
+                    <i class="fas fa-bolt"></i>
+                    <div>
+                        <h4>Lightning Fast</h4>
+                        <p>Experience blazing fast speeds with our fiber-optic network.</p>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <i class="fas fa-headset"></i>
+                    <div>
+                        <h4>24/7 Support</h4>
+                        <p>Our dedicated support team is always ready to help you.</p>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <i class="fas fa-shield-alt"></i>
+                    <div>
+                        <h4>Secure & Reliable</h4>
+                        <p>Your data is safe with our state-of-the-art security measures.</p>
+                    </div>
+                </div>
+
+                <div class="feature-item">
+                    <i class="fas fa-dollar-sign"></i>
+                    <div>
+                        <h4>Affordable Prices</h4>
+                        <p>Premium services at competitive prices that fit your budget.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="footer-container">
+            <div class="footer-grid">
+                <!-- Brand Column -->
+                <div class="footer-brand">
+                    <div class="footer-logo">
+                        <i class="fas fa-broadcast-tower"></i>
+                        <span>AlbaNet</span>
+                    </div>
+                    <p>Your trusted telecommunications provider in Albania. We deliver premium TV, Mobile, and Internet services to keep you connected with what matters most.</p>
+                    <div class="footer-social">
+                        <a href="#" title="Facebook"><i class="fab fa-facebook-f"></i></a>
+                        <a href="#" title="Twitter"><i class="fab fa-twitter"></i></a>
+                        <a href="#" title="Instagram"><i class="fab fa-instagram"></i></a>
+                        <a href="#" title="LinkedIn"><i class="fab fa-linkedin-in"></i></a>
+                    </div>
+                </div>
+
+                <!-- Quick Links -->
+                <div class="footer-column">
+                    <h4>Services</h4>
+                    <ul class="footer-links">
+                        <li><a href="/tv"><i class="fas fa-chevron-right"></i> TV Plans</a></li>
+                        <li><a href="/mobile"><i class="fas fa-chevron-right"></i> Mobile Plans</a></li>
+                        <li><a href="/internet"><i class="fas fa-chevron-right"></i> Internet Plans</a></li>
+                        <li><a href="/home"><i class="fas fa-chevron-right"></i> All Services</a></li>
+                    </ul>
+                </div>
+
+                <!-- Support -->
+                <div class="footer-column">
+                    <h4>Support</h4>
+                    <ul class="footer-links">
+                        <li><a href="/help"><i class="fas fa-chevron-right"></i> Help Center</a></li>
+                        <li><a href="/my-tickets"><i class="fas fa-chevron-right"></i> My Tickets</a></li>
+                        <li><a href="/my-subscriptions"><i class="fas fa-chevron-right"></i> My Subscriptions</a></li>
+                        <li><a href="/profile"><i class="fas fa-chevron-right"></i> My Account</a></li>
+                    </ul>
+                </div>
+
+                <!-- Contact Info -->
+                <div class="footer-column">
+                    <h4>Contact Us</h4>
+                    <ul class="footer-links footer-contact">
+                        <li><i class="fas fa-map-marker-alt"></i> <span>Rruga e Kavajës, Tirana, Albania</span></li>
+                        <li><i class="fas fa-phone"></i> <span>+355 69 123 4567</span></li>
+                        <li><i class="fas fa-envelope"></i> <span>support@albanet.al</span></li>
+                        <li><i class="fas fa-clock"></i> <span>Mon - Fri: 9:00 - 18:00</span></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="footer-bottom">
+                <p>&copy; 2025 AlbaNet. All rights reserved.</p>
+                <div class="footer-bottom-links">
+                    <a href="#">Privacy Policy</a>
+                    <a href="#">Terms of Service</a>
+                    <a href="#">Cookie Policy</a>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script th:src="@{/js/client-nav.js}"></script>
+
+    <!-- Chat Widget -->
+    <script th:inline="javascript">
+        window.chatUserId = /*[[${userId}]]*/ null;
+        window.chatUserName = /*[[${userName}]]*/ 'Guest';
+        window.chatUserEmail = /*[[${userEmail}]]*/ '';
+    </script>
+    <script th:src="@{/js/chat-widget.js}"></script>
+</body>
+</html>
